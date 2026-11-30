@@ -19,23 +19,18 @@ class UserRepository:
         result = await self.db.execute(stmt)
         return result.scalars().first()
 
-    async def create_user(self, user: UserCreate) -> User:
+    async def create_user(self, user: UserCreate, is_active:bool) -> User:
         hashed_pwd = get_password_hash(user.password)
-        db_user = User(email=user.email, hashed_password=hashed_pwd)
+        db_user = User(email=user.email, hashed_password=hashed_pwd, is_active=is_active)
         self.db.add(db_user)
         await self.db.flush() # flush to get the id
         
         # Create empty profile
-        db_profile = Profile(user_id=db_user.id)
+        db_profile = Profile(user=db_user)
         self.db.add(db_profile)
-        
-        await self.db.commit()
-        await self.db.refresh(db_user)
-        # load relationship
-        stmt = select(User).where(User.id == db_user.id).options(selectinload(User.profile))
-        result = await self.db.execute(stmt)
-        return result.scalars().first()
 
+        return db_user
+        
     async def update_profile(self, user_id: int, profile_data: ProfileBase) -> Profile | None:
         stmt = select(Profile).where(Profile.user_id == user_id)
         result = await self.db.execute(stmt)
